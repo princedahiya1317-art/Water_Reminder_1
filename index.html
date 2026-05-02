@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Aqua — Drink Water Reminder</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+
+  :root{
+    --blue-50:#E6F1FB;--blue-200:#85B7EB;--blue-400:#378ADD;--blue-600:#185FA5;--blue-800:#0C447C;
+    --teal-50:#E1F5EE;--teal-200:#5DCAA5;--teal-400:#1D9E75;--teal-600:#0F6E56;
+    --amber-400:#EF9F27;--amber-600:#854F0B;
+    --gray-50:#F1EFE8;--gray-100:#D3D1C7;--gray-400:#888780;--gray-800:#444441;
+    --coral-200:#F0997B;--coral-400:#D85A30;
+    --bg:#0A1628;--surface:#0F1F3D;--card:#152338;--border:rgba(55,138,221,0.18);
+    --text:#E8F4FF;--text-muted:#7CA8D4;--accent:#378ADD;--accent-glow:rgba(55,138,221,0.3);
+  }
+
+  body{
+    font-family:'DM Sans',sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    min-height:100vh;
+    overflow-x:hidden;
+  }
+
+  /* Animated water BG */
+  body::before{
+    content:'';position:fixed;inset:0;
+    background:
+      radial-gradient(ellipse 600px 400px at 20% 10%, rgba(55,138,221,0.07) 0%, transparent 70%),
+      radial-gradient(ellipse 400px 600px at 80% 80%, rgba(29,158,117,0.06) 0%, transparent 70%);
+    pointer-events:none;z-index:0;
+  }
+
+  .page{position:relative;z-index:1;max-width:900px;margin:0 auto;padding:2rem 1.5rem 4rem;}
+
+  /* ── Header ── */
+  header{text-align:center;padding:2rem 0 1.5rem;}
+  .logo{display:inline-flex;align-items:center;gap:10px;margin-bottom:1rem;}
+  .drop{width:32px;height:38px;position:relative;}
+  .drop svg{width:32px;height:38px;}
+  h1{font-family:'DM Serif Display',serif;font-size:clamp(2.2rem,5vw,3.2rem);
+     font-weight:400;letter-spacing:-0.5px;
+     background:linear-gradient(135deg,#E8F4FF 0%,#378ADD 60%,#1D9E75 100%);
+     -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+  .tagline{color:var(--text-muted);font-size:1rem;font-weight:300;margin-top:.4rem;}
+
+  /* ── Status Cloud ── */
+  .cloudant-badge{
+    display:inline-flex;align-items:center;gap:6px;
+    font-size:12px;font-weight:500;padding:4px 12px;border-radius:20px;
+    background:rgba(29,158,117,0.12);border:0.5px solid rgba(29,158,117,0.35);
+    color:#5DCAA5;margin-top:.75rem;
+  }
+  .cloudant-badge.offline{background:rgba(216,90,48,0.12);border-color:rgba(216,90,48,0.35);color:var(--coral-200);}
+  .dot{width:7px;height:7px;border-radius:50%;background:currentColor;animation:pulse 2s infinite;}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+  /* ── Daily progress ── */
+  .progress-section{
+    background:var(--card);border:0.5px solid var(--border);
+    border-radius:20px;padding:1.75rem 2rem;margin:1.5rem 0;
+    position:relative;overflow:hidden;
+  }
+  .progress-section::after{
+    content:'';position:absolute;bottom:0;left:0;right:0;height:3px;
+    background:linear-gradient(90deg,var(--teal-400),var(--blue-400));
+    transform-origin:left;transition:transform .6s ease;
+  }
+  .progress-header{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:1.25rem;}
+  .progress-label{font-size:.85rem;color:var(--text-muted);font-weight:400;text-transform:uppercase;letter-spacing:.08em;}
+  .progress-nums{font-family:'DM Serif Display',serif;font-size:2.4rem;line-height:1;}
+  .progress-nums span{font-size:1rem;font-family:'DM Sans',sans-serif;color:var(--text-muted);font-weight:300;}
+  .goal-text{font-size:.85rem;color:var(--text-muted);}
+
+  .progress-bar{height:10px;background:rgba(55,138,221,0.12);border-radius:10px;overflow:hidden;margin:.75rem 0;}
+  .progress-fill{
+    height:100%;border-radius:10px;
+    background:linear-gradient(90deg,var(--teal-200),var(--blue-400));
+    transition:width .8s cubic-bezier(.34,1.56,.64,1);
+    width:0%;
+  }
+
+  /* ── Quick log buttons ── */
+  .log-section{margin:1.5rem 0;}
+  .section-title{font-size:.8rem;text-transform:uppercase;letter-spacing:.1em;color:var(--text-muted);margin-bottom:.9rem;}
+  .quick-btns{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;}
+  .quick-btn{
+    background:var(--card);border:0.5px solid var(--border);
+    border-radius:14px;padding:1.1rem .5rem;
+    cursor:pointer;transition:all .2s ease;
+    display:flex;flex-direction:column;align-items:center;gap:6px;
+    color:var(--text);
+  }
+  .quick-btn:hover{background:rgba(55,138,221,0.1);border-color:var(--blue-400);transform:translateY(-2px);}
+  .quick-btn:active{transform:scale(.97);}
+  .quick-btn .amount{font-family:'DM Serif Display',serif;font-size:1.5rem;}
+  .quick-btn .unit{font-size:.75rem;color:var(--text-muted);}
+  .quick-btn .icon{font-size:1.4rem;}
+
+  .custom-row{display:flex;gap:10px;margin-top:12px;}
+  .custom-input{
+    flex:1;background:var(--card);border:0.5px solid var(--border);
+    border-radius:12px;padding:.8rem 1rem;
+    color:var(--text);font-size:1rem;font-family:'DM Sans',sans-serif;
+    outline:none;transition:border-color .2s;
+  }
+  .custom-input:focus{border-color:var(--blue-400);}
+  .custom-input::placeholder{color:var(--text-muted);}
+  .log-btn{
+    background:linear-gradient(135deg,var(--blue-600),var(--teal-400));
+    border:none;border-radius:12px;padding:.8rem 1.5rem;
+    color:#fff;font-size:.95rem;font-weight:500;cursor:pointer;
+    transition:all .2s ease;white-space:nowrap;
+  }
+  .log-btn:hover{transform:translateY(-1px);filter:brightness(1.1);}
+  .log-btn:active{transform:scale(.97);}
+
+  /* ── Reminder ── */
+  .reminder-section{
+    display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:1.5rem 0;
+  }
+  .card{
+    background:var(--card);border:0.5px solid var(--border);
+    border-radius:16px;padding:1.25rem 1.5rem;
+  }
+  .card-label{font-size:.8rem;text-transform:uppercase;letter-spacing:.08em;color:var(--text-muted);margin-bottom:.75rem;}
+  .interval-row{display:flex;align-items:center;gap:10px;}
+  .interval-select{
+    background:rgba(55,138,221,0.08);border:0.5px solid var(--border);
+    border-radius:10px;padding:.6rem .9rem;color:var(--text);
+    font-family:'DM Sans',sans-serif;font-size:.95rem;
+    outline:none;flex:1;
+  }
+  .toggle-btn{
+    padding:.6rem 1.2rem;border-radius:10px;border:0.5px solid;
+    font-size:.85rem;font-weight:500;cursor:pointer;transition:all .2s;
+  }
+  .toggle-btn.start{background:rgba(55,138,221,0.12);border-color:var(--blue-400);color:var(--blue-200);}
+  .toggle-btn.stop{background:rgba(216,90,48,0.12);border-color:var(--coral-400);color:var(--coral-200);}
+  .next-reminder{font-size:.85rem;color:var(--text-muted);margin-top:.6rem;}
+  .next-reminder strong{color:var(--teal-200);}
+
+  /* Notification toggle */
+  .notif-row{display:flex;justify-content:space-between;align-items:center;}
+  .notif-status{font-size:.9rem;color:var(--text-muted);}
+  .toggle-switch{position:relative;width:44px;height:24px;cursor:pointer;}
+  .toggle-switch input{opacity:0;width:0;height:0;}
+  .slider-sw{
+    position:absolute;inset:0;background:#2a3a50;border-radius:24px;
+    transition:.3s;border:0.5px solid var(--border);
+  }
+  .slider-sw::before{
+    content:'';position:absolute;width:18px;height:18px;
+    border-radius:50%;background:#7CA8D4;bottom:2px;left:2px;transition:.3s;
+  }
+  input:checked + .slider-sw{background:rgba(29,158,117,0.3);border-color:var(--teal-400);}
+  input:checked + .slider-sw::before{transform:translateX(20px);background:var(--teal-200);}
+
+  /* ── History ── */
+  .history-section{margin:1.5rem 0;}
+  .history-grid{display:flex;flex-direction:column;gap:8px;}
+  .history-row{
+    display:flex;justify-content:space-between;align-items:center;
+    background:var(--card);border:0.5px solid var(--border);
+    border-radius:12px;padding:.75rem 1.1rem;
+  }
+  .h-date{font-size:.9rem;color:var(--text-muted);}
+  .h-bar-wrap{flex:1;margin:0 1rem;height:6px;background:rgba(55,138,221,0.1);border-radius:6px;overflow:hidden;}
+  .h-bar{height:100%;background:linear-gradient(90deg,var(--teal-200),var(--blue-400));border-radius:6px;transition:width .8s ease;}
+  .h-amount{font-size:.9rem;font-weight:500;min-width:70px;text-align:right;}
+  .h-amount.met{color:var(--teal-200);}
+
+  /* ── Toast ── */
+  .toast{
+    position:fixed;bottom:2rem;left:50%;transform:translateX(-50%) translateY(4rem);
+    background:rgba(21,35,56,0.95);backdrop-filter:blur(12px);
+    border:0.5px solid var(--teal-400);border-radius:14px;
+    padding:.9rem 1.5rem;font-size:.9rem;color:var(--teal-200);
+    transition:transform .4s cubic-bezier(.34,1.56,.64,1);
+    z-index:999;white-space:nowrap;
+  }
+  .toast.show{transform:translateX(-50%) translateY(0);}
+
+  /* ── Responsive ── */
+  @media(max-width:600px){
+    .quick-btns{grid-template-columns:repeat(2,1fr);}
+    .reminder-section{grid-template-columns:1fr;}
+    .progress-nums{font-size:1.9rem;}
+  }
+
+  /* ── Ripple ── */
+  @keyframes ripple{to{transform:scale(3);opacity:0}}
+  .ripple-el{
+    position:absolute;border-radius:50%;
+    background:rgba(55,138,221,0.3);
+    animation:ripple .5s ease-out forwards;
+    pointer-events:none;
+  }
+</style>
+</head>
+<body>
+
+<div class="page">
+
+  <!-- Header -->
+  <header>
+    <div class="logo">
+      <div class="drop">
+        <svg viewBox="0 0 32 38" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M16 2C16 2 4 14 4 22C4 29.2 9.4 34 16 34C22.6 34 28 29.2 28 22C28 14 16 2 16 2Z"
+                fill="url(#dg)" />
+          <path d="M10 24C10 24 12 20 16 19" stroke="rgba(255,255,255,0.4)" stroke-width="1.5" stroke-linecap="round"/>
+          <defs>
+            <linearGradient id="dg" x1="16" y1="2" x2="16" y2="34" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#85B7EB"/>
+              <stop offset="100%" stop-color="#1D9E75"/>
+            </linearGradient>
+          </defs>
+        </svg>
+      </div>
+      <h1>Aqua</h1>
+    </div>
+    <p class="tagline">Your daily hydration companion</p>
+    <div class="cloudant-badge" id="cloudBadge">
+      <span class="dot"></span>
+      <span id="cloudText">Connecting to IBM Cloudant…</span>
+    </div>
+  </header>
+
+  <!-- Progress -->
+  <div class="progress-section" id="progressCard">
+    <div class="progress-header">
+      <div>
+        <div class="progress-label">Today's intake</div>
+        <div class="progress-nums"><span id="totalMl">0</span> <span>ml</span></div>
+      </div>
+      <div class="goal-text">Goal: <strong id="goalDisplay">2000 ml</strong></div>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+    <div style="font-size:.85rem;color:var(--text-muted);" id="progressMsg">Start logging your water intake!</div>
+  </div>
+
+  <!-- Quick log -->
+  <div class="log-section">
+    <div class="section-title">Quick Log</div>
+    <div class="quick-btns">
+      <button class="quick-btn" onclick="logWater(100)"><span class="icon">☕</span><span class="amount">100</span><span class="unit">ml · Shot</span></button>
+      <button class="quick-btn" onclick="logWater(250)"><span class="icon">🥛</span><span class="amount">250</span><span class="unit">ml · Glass</span></button>
+      <button class="quick-btn" onclick="logWater(500)"><span class="icon">💧</span><span class="amount">500</span><span class="unit">ml · Bottle</span></button>
+      <button class="quick-btn" onclick="logWater(750)"><span class="icon">🫙</span><span class="amount">750</span><span class="unit">ml · Large</span></button>
+    </div>
+    <div class="custom-row">
+      <input class="custom-input" type="number" id="customMl" placeholder="Custom amount (ml)" min="1" max="2000" />
+      <button class="log-btn" onclick="logCustom()">Log it</button>
+    </div>
+  </div>
+
+  <!-- Reminder + Notifications -->
+  <div class="reminder-section">
+    <div class="card">
+      <div class="card-label">Reminder Interval</div>
+      <div class="interval-row">
+        <select class="interval-select" id="intervalSel">
+          <option value="30">Every 30 min</option>
+          <option value="45">Every 45 min</option>
+          <option value="60" selected>Every 1 hour</option>
+          <option value="90">Every 1.5 hr</option>
+          <option value="120">Every 2 hr</option>
+        </select>
+        <button class="toggle-btn start" id="timerBtn" onclick="toggleTimer()">Start</button>
+      </div>
+      <div class="next-reminder" id="nextReminder">Timer not started</div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">Notifications</div>
+      <div class="notif-row">
+        <span class="notif-status" id="notifStatus">Permission needed</span>
+        <label class="toggle-switch">
+          <input type="checkbox" id="notifToggle" onchange="toggleNotif(this)" />
+          <span class="slider-sw"></span>
+        </label>
+      </div>
+      <div style="margin-top:.75rem;">
+        <div class="card-label">Daily Goal (ml)</div>
+        <input class="custom-input" type="number" id="goalInput" value="2000" min="500" max="5000"
+               oninput="updateGoal(this.value)" style="margin-top:4px;width:100%;"/>
+      </div>
+    </div>
+  </div>
+
+  <!-- History -->
+  <div class="history-section">
+    <div class="section-title">7-Day History</div>
+    <div class="history-grid" id="historyGrid">
+      <div style="color:var(--text-muted);font-size:.9rem;padding:.5rem 0;">Loading history…</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────────────
+const API = '';          // Same-origin Flask; or set to 'http://localhost:5000'
+let totalMl = 0;
+let goalMl  = 2000;
+let timerActive = false;
+let timerInterval = null;
+let nextReminderTime = null;
+let cloudantOnline = false;
+
+// ── Init ───────────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  loadStats();
+  loadHistory();
+  checkNotifPermission();
+  document.getElementById('goalInput').value = goalMl;
+});
+
+// ── Cloud Badge ────────────────────────────────────────────────────────────
+function setCloudStatus(online) {
+  cloudantOnline = online;
+  const badge = document.getElementById('cloudBadge');
+  const text  = document.getElementById('cloudText');
+  if (online) {
+    badge.classList.remove('offline');
+    text.textContent = 'Connected to IBM Cloudant';
+  } else {
+    badge.classList.add('offline');
+    text.textContent = 'IBM Cloudant offline — local mode';
+  }
+}
+
+// ── Load Stats ─────────────────────────────────────────────────────────────
+async function loadStats() {
+  try {
+    const res  = await fetch(`${API}/api/stats`);
+    const data = await res.json();
+    totalMl = data.total_ml || 0;
+    setCloudStatus(data.cloudant === true);
+    updateUI();
+  } catch(e) {
+    setCloudStatus(false);
+    console.warn('Stats fetch failed:', e);
+  }
+}
+
+async function loadHistory() {
+  try {
+    const res  = await fetch(`${API}/api/history`);
+    const data = await res.json();
+    renderHistory(data.history || []);
+  } catch(e) {
+    document.getElementById('historyGrid').innerHTML =
+      '<div style="color:var(--text-muted);font-size:.85rem;">Could not load history.</div>';
+  }
+}
+
+// ── Log Water ──────────────────────────────────────────────────────────────
+async function logWater(ml) {
+  totalMl += ml;
+  updateUI();
+  showToast(`+${ml} ml logged 💧`);
+
+  try {
+    await fetch(`${API}/api/log`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({amount_ml: ml})
+    });
+    setCloudStatus(true);
+  } catch(e) {
+    setCloudStatus(false);
+  }
+
+  setTimeout(loadHistory, 600);
+}
+
+function logCustom() {
+  const val = parseInt(document.getElementById('customMl').value);
+  if (!val || val < 1 || val > 3000) { showToast('Enter a valid amount (1–3000 ml)'); return; }
+  document.getElementById('customMl').value = '';
+  logWater(val);
+}
+
+// ── Update UI ──────────────────────────────────────────────────────────────
+function updateUI() {
+  document.getElementById('totalMl').textContent = totalMl;
+  const pct = Math.min((totalMl / goalMl) * 100, 100);
+  document.getElementById('progressFill').style.width = pct + '%';
+  document.getElementById('goalDisplay').textContent = goalMl + ' ml';
+
+  const msg = document.getElementById('progressMsg');
+  if (totalMl === 0)         msg.textContent = 'Start logging your water intake!';
+  else if (pct < 30)         msg.textContent = `${Math.round(pct)}% done — keep going!`;
+  else if (pct < 70)         msg.textContent = `${Math.round(pct)}% done — you're doing great!`;
+  else if (pct < 100)        msg.textContent = `${Math.round(pct)}% done — almost there!`;
+  else                       msg.textContent = `Goal reached! 🎉 You drank ${totalMl} ml today.`;
+
+  msg.style.color = pct >= 100 ? 'var(--teal-200)' : 'var(--text-muted)';
+}
+
+function updateGoal(v) {
+  goalMl = parseInt(v) || 2000;
+  updateUI();
+}
+
+// ── History ────────────────────────────────────────────────────────────────
+function renderHistory(history) {
+  const grid = document.getElementById('historyGrid');
+  if (!history.length) {
+    grid.innerHTML = '<div style="color:var(--text-muted);font-size:.85rem;">No history yet — start drinking!</div>';
+    return;
+  }
+  const maxMl = Math.max(...history.map(h => h.total_ml), 1);
+  grid.innerHTML = history.map(h => {
+    const pct = Math.round((h.total_ml / goalMl) * 100);
+    const barW = Math.round((h.total_ml / maxMl) * 100);
+    const met  = h.total_ml >= goalMl;
+    const d    = new Date(h.date);
+    const label = isToday(h.date) ? 'Today' :
+                  isYesterday(h.date) ? 'Yesterday' :
+                  d.toLocaleDateString('en-GB',{weekday:'short',month:'short',day:'numeric'});
+    return `<div class="history-row">
+      <span class="h-date">${label}</span>
+      <div class="h-bar-wrap"><div class="h-bar" style="width:${barW}%"></div></div>
+      <span class="h-amount ${met?'met':''}">${h.total_ml} ml${met?' ✓':''}</span>
+    </div>`;
+  }).join('');
+}
+
+function isToday(dateStr) {
+  return new Date(dateStr).toDateString() === new Date().toDateString();
+}
+function isYesterday(dateStr) {
+  const y = new Date(); y.setDate(y.getDate()-1);
+  return new Date(dateStr).toDateString() === y.toDateString();
+}
+
+// ── Timer ──────────────────────────────────────────────────────────────────
+function toggleTimer() {
+  if (timerActive) stopTimer(); else startTimer();
+}
+
+function startTimer() {
+  const mins = parseInt(document.getElementById('intervalSel').value);
+  timerActive = true;
+  nextReminderTime = Date.now() + mins * 60 * 1000;
+
+  document.getElementById('timerBtn').textContent = 'Stop';
+  document.getElementById('timerBtn').className = 'toggle-btn stop';
+  updateCountdown();
+
+  timerInterval = setInterval(() => {
+    if (Date.now() >= nextReminderTime) {
+      sendNotification();
+      nextReminderTime = Date.now() + mins * 60 * 1000;
+    }
+    updateCountdown();
+  }, 1000);
+}
+
+function stopTimer() {
+  timerActive = false;
+  clearInterval(timerInterval);
+  timerInterval = null;
+  document.getElementById('timerBtn').textContent = 'Start';
+  document.getElementById('timerBtn').className = 'toggle-btn start';
+  document.getElementById('nextReminder').textContent = 'Timer not started';
+}
+
+function updateCountdown() {
+  if (!nextReminderTime) return;
+  const rem  = Math.max(0, nextReminderTime - Date.now());
+  const m    = Math.floor(rem / 60000);
+  const s    = Math.floor((rem % 60000) / 1000);
+  document.getElementById('nextReminder').innerHTML =
+    `Next reminder: <strong>${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}</strong>`;
+}
+
+// ── Notifications ──────────────────────────────────────────────────────────
+function checkNotifPermission() {
+  if (!('Notification' in window)) {
+    document.getElementById('notifStatus').textContent = 'Not supported';
+    return;
+  }
+  if (Notification.permission === 'granted') {
+    document.getElementById('notifStatus').textContent = 'Enabled';
+    document.getElementById('notifToggle').checked = true;
+  } else if (Notification.permission === 'denied') {
+    document.getElementById('notifStatus').textContent = 'Blocked by browser';
+  } else {
+    document.getElementById('notifStatus').textContent = 'Not yet enabled';
+  }
+}
+
+function toggleNotif(el) {
+  if (!('Notification' in window)) { el.checked = false; return; }
+  if (el.checked) {
+    Notification.requestPermission().then(perm => {
+      if (perm === 'granted') {
+        document.getElementById('notifStatus').textContent = 'Enabled';
+        showToast('Notifications enabled!');
+      } else {
+        el.checked = false;
+        document.getElementById('notifStatus').textContent = 'Blocked by browser';
+        showToast('Permission denied. Enable in browser settings.');
+      }
+    });
+  } else {
+    document.getElementById('notifStatus').textContent = 'Disabled';
+  }
+}
+
+function sendNotification() {
+  const remaining = Math.max(0, goalMl - totalMl);
+  showToast(`⏰ Time to drink water! ${remaining > 0 ? remaining + 'ml remaining' : 'Goal reached!'}`);
+  if (Notification.permission === 'granted' && document.getElementById('notifToggle').checked) {
+    const n = new Notification('💧 Drink Water Now!', {
+      body: remaining > 0
+        ? `You've had ${totalMl}ml today. ${remaining}ml left to reach your goal!`
+        : `Amazing! You've reached your ${goalMl}ml goal today! 🎉`,
+      icon: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 38"><path d="M16 2C16 2 4 14 4 22C4 29.2 9.4 34 16 34C22.6 34 28 29.2 28 22C28 14 16 2 16 2Z" fill="%231D9E75"/></svg>',
+      tag: 'water-reminder'
+    });
+    setTimeout(() => n.close(), 5000);
+  }
+}
+
+// ── Toast ──────────────────────────────────────────────────────────────────
+let toastTimer = null;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
+}
+</script>
+
+</body>
+</html>
